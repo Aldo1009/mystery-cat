@@ -21,6 +21,6 @@ jobs:
       - name: Debug API names
         if: always()
         run: |
-          J=$(find ~/.gradle -name "*.jar" -path "*minecraftMaven*" -o -name "*.jar" -path "*mapped*" | grep -i "yarn\|mapped" | grep -v sources | head -1)
+          J=$(find ~/.gradle/caches/fabric-loom/minecraftMaven -name "minecraft-clientOnly-*.jar" | grep -v sources | head -1)
           echo "JAR=$J"
-          javap -p -cp "$J" net.minecraft.client.render.entity.state.LivingEntityRenderState || true
+          javap -p -cp "$J" net.minecraft.client.render.entity.state.LivingEntityRenderState | grep -iE "limb|swing|walk|age|yaw|pitch" || true
