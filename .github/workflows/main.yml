@@ -17,3 +17,10 @@ jobs:
         with:
           name: mystery-cat-jar
           path: build/libs/*.jar
+
+      - name: Debug API names
+        if: always()
+        run: |
+          J=$(find ~/.gradle -name "*.jar" -path "*minecraftMaven*" -o -name "*.jar" -path "*mapped*" | grep -i "yarn\|mapped" | grep -v sources | head -1)
+          echo "JAR=$J"
+          javap -p -cp "$J" net.minecraft.client.render.entity.state.LivingEntityRenderState || true
