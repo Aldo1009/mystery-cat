@@ -85,8 +85,8 @@ public class CreepyCatModel extends EntityModel<CreepyCatRenderState> {
     public void setAngles(CreepyCatRenderState state) {
         super.setAngles(state); // resets all parts to their default pose
 
-        float swing = state.limbFrequency;
-        float amp = state.limbAmplitudeMultiplier;
+        float swing = state.limbSwingAnimationProgress;
+        float amp = state.limbSwingAmplitude;
 
         // head
         head.yaw = state.relativeHeadYaw * (PI / 180.0f);

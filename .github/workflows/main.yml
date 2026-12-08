@@ -17,13 +17,3 @@ jobs:
         with:
           name: mystery-cat-jar
           path: build/libs/*.jar
-
-      - name: Debug API names
-        if: always()
-        run: |
-          for J in $(find ~/.gradle/caches/fabric-loom -name "*.jar" | grep -v sources); do
-            if unzip -l "$J" | grep -q "state/LivingEntityRenderState.class"; then
-              echo "JAR=$J"
-              javap -p -cp "$J" net.minecraft.client.render.entity.state.LivingEntityRenderState | grep -iE "limb|swing|walk|age|yaw|pitch"
-            fi
-          done
