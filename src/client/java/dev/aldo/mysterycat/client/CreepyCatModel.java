@@ -103,31 +103,63 @@ public class CreepyCatModel extends EntityModel<CreepyCatRenderState> {
 
         switch (state.action) {
             case CreepyCatEntity.ACTION_REACH -> {
-                // right hand reaching out, left hand hooked forward
-                rightArm.pitch = -1.5f + MathHelper.sin(state.age * 0.6f) * 0.06f;
+                // right hand reaching out, left hand hooked forward, claws twitching
+                rightArm.pitch = -1.5f + MathHelper.sin(state.age * 0.6f) * 0.08f;
                 rightArm.yaw = -0.1f;
-                leftArm.pitch = -0.6f;
+                leftArm.pitch = -0.6f + MathHelper.sin(state.age * 0.5f) * 0.1f;
             }
             case CreepyCatEntity.ACTION_LIFT -> {
-                // right hand lifts the creeper overhead, left arm cocks back
-                float p = MathHelper.clamp(t / 28.0f, 0.0f, 1.0f);
-                rightArm.pitch = MathHelper.lerp(p, -1.5f, -2.6f);
+                // right hand clamps the creeper and raises it to head height, left arm cocks back
+                float p = MathHelper.clamp(t / 24.0f, 0.0f, 1.0f);
+                rightArm.pitch = MathHelper.lerp(p, -1.5f, -1.8f);
                 rightArm.yaw = -0.15f;
-                leftArm.pitch = MathHelper.lerp(p, -0.6f, 0.7f);
+                rightArm.roll = MathHelper.sin(state.age * 1.7f) * 0.05f; // grip trembling
+                leftArm.pitch = MathHelper.lerp(p, -0.6f, 0.9f);
                 leftArm.roll = -0.15f * p;
+                head.pitch += 0.15f * p;
             }
             case CreepyCatEntity.ACTION_STRIKE -> {
-                // right arm keeps holding, left arm punches forward
-                rightArm.pitch = -2.6f;
+                // right arm keeps holding, left arm throws three punches (10 ticks each)
+                rightArm.pitch = -1.8f + MathHelper.sin(state.age * 1.9f) * 0.05f;
                 rightArm.yaw = -0.15f;
                 leftArm.roll = -0.15f;
-                if (t < 4.0f) {
-                    leftArm.pitch = MathHelper.lerp(t / 4.0f, 0.7f, 1.0f);       // wind-up
-                } else if (t < 8.0f) {
-                    leftArm.pitch = MathHelper.lerp((t - 4.0f) / 4.0f, 1.0f, -1.9f); // punch
+                float c = t % 10.0f;
+                if (c < 4.0f) {
+                    leftArm.pitch = MathHelper.lerp(c / 4.0f, 0.9f, 1.5f);          // wind-up
+                    head.pitch += 0.1f;
+                } else if (c < 6.0f) {
+                    leftArm.pitch = MathHelper.lerp((c - 4.0f) / 2.0f, 1.5f, -1.8f); // punch
+                    head.pitch += 0.35f;
                 } else {
-                    leftArm.pitch = -1.9f;
+                    leftArm.pitch = MathHelper.lerp((c - 6.0f) / 4.0f, -1.8f, 0.9f); // recover
+                    head.pitch += 0.15f;
                 }
+            }
+            case CreepyCatEntity.ACTION_SLAM -> {
+                // both hands go up, then the right arm slams the creeper into the ground
+                if (t < 8.0f) {
+                    float p = t / 8.0f;
+                    rightArm.pitch = MathHelper.lerp(p, -1.8f, -2.8f);
+                    leftArm.pitch = MathHelper.lerp(p, 0.9f, -2.5f);
+                    head.pitch += -0.3f * p;
+                } else {
+                    float p = MathHelper.clamp((t - 8.0f) / 3.0f, 0.0f, 1.0f);
+                    rightArm.pitch = MathHelper.lerp(p, -2.8f, -0.4f);
+                    leftArm.pitch = MathHelper.lerp(p, -2.5f, -0.2f);
+                    head.pitch += 0.5f * p;
+                }
+                rightArm.yaw = -0.15f;
+            }
+            case CreepyCatEntity.ACTION_VICTORY -> {
+                // arms thrown up, shaking, head tilted back
+                float wob = MathHelper.sin(state.age * 0.9f);
+                rightArm.pitch = -3.0f + wob * 0.15f;
+                leftArm.pitch = -3.0f - wob * 0.15f;
+                rightArm.roll = 0.35f + wob * 0.15f;
+                leftArm.roll = -0.35f - wob * 0.15f;
+                head.pitch = -0.35f;
+                head.yaw += MathHelper.sin(state.age * 1.3f) * 0.3f;
+                tail.yaw = MathHelper.sin(state.age * 0.5f) * 0.6f;
             }
             default -> {
                 // normal arm swing

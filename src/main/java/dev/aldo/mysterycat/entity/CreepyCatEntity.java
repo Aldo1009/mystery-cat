@@ -32,6 +32,8 @@ public class CreepyCatEntity extends PathAwareEntity {
     public static final int ACTION_REACH = 1;
     public static final int ACTION_LIFT = 2;
     public static final int ACTION_STRIKE = 3;
+    public static final int ACTION_SLAM = 4;
+    public static final int ACTION_VICTORY = 5;
 
     private static final TrackedData<Integer> PALETTE =
         DataTracker.registerData(CreepyCatEntity.class, TrackedDataHandlerRegistry.INTEGER);

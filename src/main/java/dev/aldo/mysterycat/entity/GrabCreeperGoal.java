@@ -15,18 +15,25 @@ import java.util.List;
 
 /**
  * 1. APPROACH - walk to the nearest creeper (reaching with the right arm when close)
- * 2. LIFT     - clamp the right hand around it and raise it overhead (AI + gravity off,
- *               fuse frozen so it can never explode)
- * 3. STRIKE   - wind up and punch it with the left hand; the creeper dies
+ * 2. LIFT     - clamp the right hand around it and raise it to head height (AI, gravity and
+ *               fuse frozen so it can never explode); it squirms
+ * 3. STRIKE   - three punches with the left hand, the creeper jerks back on each one
+ * 4. SLAM     - raise it, then smash it into the ground; it dies
+ * 5. VICTORY  - the cat throws its arms up and hisses
  */
 public class GrabCreeperGoal extends Goal {
-    private enum Phase { APPROACH, LIFT, STRIKE, DONE }
+    private enum Phase { APPROACH, LIFT, STRIKE, SLAM, VICTORY, DONE }
 
     private static final double SEARCH_RANGE = 16.0;
     private static final double GRAB_DISTANCE_SQ = 2.6;
-    private static final int LIFT_TICKS = 28;
-    private static final int STRIKE_HIT_TICK = 8;
-    private static final int STRIKE_END_TICK = 18;
+    private static final int LIFT_TICKS = 24;
+    private static final int STRIKE_TICKS = 34;      // punches land at 6, 16, 26
+    private static final int SLAM_HIT_TICK = 8;
+    private static final int SLAM_END_TICK = 12;
+    private static final int VICTORY_TICKS = 30;
+
+    /** Max height of the held creeper above the cat's feet (cat is ~1.95 tall). */
+    private static final double HOLD_HEIGHT = 1.15;
 
     private final CreepyCatEntity cat;
     private final double speed;
@@ -37,6 +44,7 @@ public class GrabCreeperGoal extends Goal {
     private int approachTimer;
     private float grabYaw;
     private int nextAllowedAge;
+    private double jerk;
 
     public GrabCreeperGoal(CreepyCatEntity cat, double speed) {
         this.cat = cat;
@@ -62,7 +70,9 @@ public class GrabCreeperGoal extends Goal {
 
     @Override
     public boolean shouldContinue() {
-        return phase != Phase.DONE && target != null && target.isAlive() && cat.isAlive();
+        if (phase == Phase.DONE || !cat.isAlive()) return false;
+        if (phase == Phase.VICTORY) return true;
+        return target != null && target.isAlive();
     }
 
     @Override
@@ -70,6 +80,7 @@ public class GrabCreeperGoal extends Goal {
         phase = Phase.APPROACH;
         timer = 0;
         approachTimer = 0;
+        jerk = 0;
     }
 
     @Override
@@ -96,6 +107,8 @@ public class GrabCreeperGoal extends Goal {
             case APPROACH -> tickApproach();
             case LIFT -> tickLift();
             case STRIKE -> tickStrike();
+            case SLAM -> tickSlam();
+            case VICTORY -> tickVictory();
             default -> { }
         }
     }
@@ -113,7 +126,6 @@ public class GrabCreeperGoal extends Goal {
         cat.setAction(distSq < 16.0 ? CreepyCatEntity.ACTION_REACH : CreepyCatEntity.ACTION_IDLE);
 
         if (distSq <= GRAB_DISTANCE_SQ) {
-            // Grab!
             double dx = target.getX() - cat.getX();
             double dz = target.getZ() - cat.getZ();
             grabYaw = (float) (MathHelper.atan2(dz, dx) * 180.0 / Math.PI) - 90.0f;
@@ -126,8 +138,12 @@ public class GrabCreeperGoal extends Goal {
             cat.getNavigation().stop();
             cat.setHeldCreeper(target);
             cat.setAction(CreepyCatEntity.ACTION_LIFT);
-            ((ServerWorld) cat.level()).playSound(null, cat.getX(), cat.getY(), cat.getZ(),
-                SoundEvents.ENTITY_CAT_HISS, SoundCategory.NEUTRAL, 1.0f, 0.7f);
+
+            ServerWorld world = (ServerWorld) cat.level();
+            world.playSound(null, cat.getX(), cat.getY(), cat.getZ(),
+                SoundEvents.ENTITY_CAT_HISS, SoundCategory.NEUTRAL, 1.0f, 0.6f);
+            world.spawnParticles(ParticleTypes.CRIT,
+                target.getX(), target.getY() + 0.9, target.getZ(), 12, 0.3, 0.4, 0.3, 0.2);
 
             phase = Phase.LIFT;
             timer = 0;
@@ -138,7 +154,15 @@ public class GrabCreeperGoal extends Goal {
 
     private void tickLift() {
         timer++;
-        holdCreeper(Math.min(1.0f, timer / (float) LIFT_TICKS));
+        float p = Math.min(1.0f, timer / (float) LIFT_TICKS);
+        // ease-out so it "snaps" up and then settles
+        float eased = 1.0f - (1.0f - p) * (1.0f - p);
+        holdCreeper(eased * HOLD_HEIGHT, 0.0, (float) Math.sin(timer * 1.6) * 20.0f * p);
+
+        if (timer % 6 == 0) {
+            ((ServerWorld) cat.level()).spawnParticles(ParticleTypes.SMOKE,
+                target.getX(), target.getY() + 0.9, target.getZ(), 3, 0.2, 0.3, 0.2, 0.01);
+        }
 
         if (timer >= LIFT_TICKS) {
             phase = Phase.STRIKE;
@@ -149,26 +173,101 @@ public class GrabCreeperGoal extends Goal {
 
     private void tickStrike() {
         timer++;
-        holdCreeper(1.0f);
+        jerk *= 0.65;
 
-        if (timer == STRIKE_HIT_TICK) {
+        if (timer == 6 || timer == 16 || timer == 26) {
+            int n = timer == 6 ? 0 : (timer == 16 ? 1 : 2);
             ServerWorld world = (ServerWorld) cat.level();
-            world.spawnParticles(ParticleTypes.CRIT,
-                target.getX(), target.getY() + 0.9, target.getZ(), 20, 0.3, 0.4, 0.3, 0.3);
-            world.playSound(null, target.getX(), target.getY(), target.getZ(),
-                SoundEvents.ENTITY_PLAYER_ATTACK_STRONG, SoundCategory.NEUTRAL, 1.2f, 0.8f);
-            // Direct damage: the creeper is killed without ever exploding.
-            target.damage(world, world.getDamageSources().mobAttack(cat), 1000.0f);
+            double hx = target.getX();
+            double hy = target.getY() + 0.9;
+            double hz = target.getZ();
+
+            world.spawnParticles(ParticleTypes.CRIT, hx, hy, hz, 18 + n * 8, 0.3, 0.4, 0.3, 0.35);
+            world.spawnParticles(ParticleTypes.ENCHANTED_HIT, hx, hy, hz, 10 + n * 6, 0.3, 0.4, 0.3, 0.4);
+            world.playSound(null, hx, hy, hz,
+                SoundEvents.ENTITY_PLAYER_ATTACK_STRONG, SoundCategory.NEUTRAL, 1.2f, 0.8f + n * 0.15f);
+            if (n == 2) {
+                world.playSound(null, hx, hy, hz,
+                    SoundEvents.ENTITY_PLAYER_ATTACK_CRIT, SoundCategory.NEUTRAL, 1.2f, 0.7f);
+            }
+
+            jerk = 0.4 + n * 0.1;
+            // real damage = red hurt flash; the creeper survives until the slam
+            target.damage(world, world.getDamageSources().mobAttack(cat), 3.0f);
         }
 
-        if (timer >= STRIKE_END_TICK) {
+        holdCreeper(HOLD_HEIGHT, jerk, (float) Math.sin(timer * 2.2) * 12.0f);
+
+        if (timer >= STRIKE_TICKS) {
+            phase = Phase.SLAM;
+            timer = 0;
+            jerk = 0;
+            cat.setAction(CreepyCatEntity.ACTION_SLAM);
+        }
+    }
+
+    private void tickSlam() {
+        timer++;
+        ServerWorld world = (ServerWorld) cat.level();
+
+        if (timer < SLAM_HIT_TICK) {
+            // wind-up: lift a little higher
+            float p = timer / (float) SLAM_HIT_TICK;
+            holdCreeper(HOLD_HEIGHT + 0.35 * p, 0.0, 0.0f);
+        } else if (timer == SLAM_HIT_TICK) {
+            // SLAM: smash it into the ground in front of the cat
+            holdCreeper(0.0, 0.1, 0.0f);
+            double x = target.getX();
+            double y = target.getY();
+            double z = target.getZ();
+
+            world.spawnParticles(ParticleTypes.EXPLOSION, x, y + 0.3, z, 1, 0.0, 0.0, 0.0, 0.0);
+            world.spawnParticles(ParticleTypes.POOF, x, y + 0.2, z, 30, 0.5, 0.2, 0.5, 0.08);
+            world.spawnParticles(ParticleTypes.CRIT, x, y + 0.5, z, 40, 0.5, 0.4, 0.5, 0.5);
+            world.spawnParticles(ParticleTypes.LARGE_SMOKE, x, y + 0.2, z, 15, 0.4, 0.1, 0.4, 0.05);
+            world.playSound(null, x, y, z,
+                SoundEvents.ENTITY_IRON_GOLEM_DAMAGE, SoundCategory.NEUTRAL, 1.4f, 0.6f);
+            world.playSound(null, x, y, z,
+                SoundEvents.ENTITY_PLAYER_ATTACK_KNOCKBACK, SoundCategory.NEUTRAL, 1.4f, 0.6f);
+
+            // Direct damage: the creeper dies without ever exploding.
+            target.damage(world, world.getDamageSources().mobAttack(cat), 1000.0f);
+        } else {
+            holdCreeper(0.0, 0.1, 0.0f);
+        }
+
+        if (timer >= SLAM_END_TICK) {
+            phase = Phase.VICTORY;
+            timer = 0;
+            cat.releaseHeldCreeper();
+            cat.setAction(CreepyCatEntity.ACTION_VICTORY);
+            world.playSound(null, cat.getX(), cat.getY(), cat.getZ(),
+                SoundEvents.ENTITY_CAT_HISS, SoundCategory.NEUTRAL, 1.2f, 0.5f);
+            world.playSound(null, cat.getX(), cat.getY(), cat.getZ(),
+                SoundEvents.ENTITY_CAT_STRAY_AMBIENT, SoundCategory.NEUTRAL, 1.2f, 0.5f);
+        }
+    }
+
+    private void tickVictory() {
+        timer++;
+        ServerWorld world = (ServerWorld) cat.level();
+        if (timer % 3 == 0) {
+            world.spawnParticles(ParticleTypes.SOUL_FIRE_FLAME,
+                cat.getX(), cat.getY() + 1.0, cat.getZ(), 3, 0.4, 0.8, 0.4, 0.02);
+        }
+        cat.getNavigation().stop();
+        if (timer >= VICTORY_TICKS) {
             phase = Phase.DONE;
         }
     }
 
-    /** Keeps the creeper clamped in the cat's right hand, rising overhead with progress 0..1. */
-    private void holdCreeper(float progress) {
-        // Lock the cat's facing so the model animation lines up with the creeper
+    /**
+     * Keeps the creeper clamped in the cat's right hand.
+     * @param height height of the creeper's feet above the cat's feet
+     * @param push   extra distance the creeper is knocked away from the cat (punch reaction)
+     * @param wobble yaw wiggle in degrees (squirming)
+     */
+    private void holdCreeper(double height, double push, float wobble) {
         cat.getNavigation().stop();
         cat.setYaw(grabYaw);
         cat.setBodyYaw(grabYaw);
@@ -180,13 +279,14 @@ public class GrabCreeperGoal extends Goal {
         double rightX = -Math.cos(rad);
         double rightZ = -Math.sin(rad);
 
-        double x = cat.getX() + fwdX * 0.85 + rightX * 0.25;
-        double z = cat.getZ() + fwdZ * 0.85 + rightZ * 0.25;
-        double y = cat.getY() + 0.35 + progress * 1.35;
+        double reach = 0.85 + push;
+        double x = cat.getX() + fwdX * reach + rightX * 0.25;
+        double z = cat.getZ() + fwdZ * reach + rightZ * 0.25;
+        double y = cat.getY() + 0.1 + height;
 
         target.setPosition(x, y, z);
         target.setVelocity(Vec3d.ZERO);
-        target.setYaw(grabYaw + 180.0f);
+        target.setYaw(grabYaw + 180.0f + wobble);
         target.setPitch(0.0f);
         target.setFuseSpeed(-1); // freeze the fuse - no explosions
     }

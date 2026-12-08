@@ -3,11 +3,11 @@
 **Mystery Cat Spawn Egg** (Creative > Spawn Eggs, or `/give @s mystery_cat:mystery_cat_spawn_egg`)
 
 1. Right-click a block: a vanilla cat spawns with a random variant (tabby, black, red, siamese, british shorthair, calico, persian, ragdoll, white, jellie, all black).
-2. After 3 seconds it hisses, smokes and transforms into a **Creepy Cat**, which keeps the variant's colors.
+2. After 5 seconds of levitating, spinning, lightning and soul fire it transforms into a **Creepy Cat**, which keeps the variant's colors.
 3. The Creepy Cat walks on two legs and has two arms. When a creeper is within 16 blocks it:
    - walks up to it and reaches out,
-   - clamps one hand around it and lifts it overhead (creeper AI, gravity and fuse are frozen, so it can't explode),
-   - winds up and punches it with the other hand, killing it.
+   - clamps one hand around it and lifts it up to head height (creeper AI, gravity and fuse are frozen, so it can't explode),
+   - punches it three times with the other hand, slams it into the ground and celebrates.
 
 The Creepy Cat is harmless to players. Entity id: `mystery_cat:creepy_cat`.
 
