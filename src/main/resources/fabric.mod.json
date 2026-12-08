@@ -7,6 +7,7 @@
   "authors": ["Aldo"],
   "license": "MIT",
   "environment": "*",
+  "accessWidener": "mystery_cat.accesswidener",
   "entrypoints": {
     "main": ["dev.aldo.mysterycat.MysteryCatMod"],
     "client": ["dev.aldo.mysterycat.client.MysteryCatClient"]
