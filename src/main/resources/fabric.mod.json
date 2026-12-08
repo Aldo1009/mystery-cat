@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "id": "mystery_cat",
+  "version": "${version}",
+  "name": "Mystery Cat",
+  "description": "A spawn egg that spawns a random vanilla cat which transforms into a creepy two-legged cat that grabs creepers, lifts them up and kills them.",
+  "authors": ["Aldo"],
+  "license": "MIT",
+  "environment": "*",
+  "entrypoints": {
+    "main": ["dev.aldo.mysterycat.MysteryCatMod"],
+    "client": ["dev.aldo.mysterycat.client.MysteryCatClient"]
+  },
+  "depends": {
+    "fabricloader": ">=0.17.0",
+    "minecraft": "~1.21.10",
+    "java": ">=21",
+    "fabric-api": "*"
+  }
+}

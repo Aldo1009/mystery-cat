@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "mystery_cat:item/mystery_cat_spawn_egg"
+  }
+}
