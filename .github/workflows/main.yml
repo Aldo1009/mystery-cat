@@ -26,3 +26,14 @@ jobs:
           gh release create "v1.0.${{ github.run_number }}" build/libs/mystery-cat-1.0.0.jar \
             --title "Mystery Cat v1.0.${{ github.run_number }}" \
             --notes "Minecraft 1.21.10 Fabric mod. Needs Fabric Loader and Fabric API."
+      - name: Push jar to jar-out branch
+        run: |
+          mkdir -p /tmp/out && cp build/libs/mystery-cat-1.0.0.jar /tmp/out/
+          git config user.name "github-actions"
+          git config user.email "actions@github.com"
+          git checkout --orphan jar-out
+          git rm -rf . -q
+          cp /tmp/out/mystery-cat-1.0.0.jar .
+          git add mystery-cat-1.0.0.jar
+          git commit -q -m "built jar"
+          git push -f origin jar-out
