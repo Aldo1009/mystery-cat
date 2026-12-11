@@ -17,7 +17,7 @@ public class CreepyCatRenderer extends MobEntityRenderer<CreepyCatEntity, Creepy
     }
 
     public CreepyCatRenderer(EntityRendererFactory.Context context) {
-        super(context, new CreepyCatModel(context.getPart(CreepyCatModel.LAYER)), 0.45f);
+        super(context, new CreepyCatModel(context.getPart(CreepyCatModel.LAYER)), 0.8f);
     }
 
     @Override

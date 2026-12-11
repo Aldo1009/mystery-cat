@@ -16,6 +16,9 @@ import net.minecraft.entity.mob.CreeperEntity;
 import net.minecraft.entity.mob.MobEntity;
 import net.minecraft.entity.mob.PathAwareEntity;
 import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.particle.ParticleTypes;
+import net.minecraft.server.world.ServerWorld;
+import net.minecraft.sound.SoundCategory;
 import net.minecraft.sound.SoundEvent;
 import net.minecraft.sound.SoundEvents;
 import net.minecraft.storage.ReadView;
@@ -34,6 +37,8 @@ public class CreepyCatEntity extends PathAwareEntity {
     public static final int ACTION_STRIKE = 3;
     public static final int ACTION_SLAM = 4;
     public static final int ACTION_VICTORY = 5;
+    public static final int ACTION_CHARGE = 6;
+    public static final int ACTION_ROAR = 7;
 
     private static final TrackedData<Integer> PALETTE =
         DataTracker.registerData(CreepyCatEntity.class, TrackedDataHandlerRegistry.INTEGER);
@@ -46,6 +51,7 @@ public class CreepyCatEntity extends PathAwareEntity {
     private int lastAction = ACTION_IDLE;
     private int actionTicks = 0;
     private CreeperEntity heldCreeper;
+    private int roarTicks = 0;
 
     public CreepyCatEntity(EntityType<? extends PathAwareEntity> type, World world) {
         super(type, world);
@@ -54,8 +60,8 @@ public class CreepyCatEntity extends PathAwareEntity {
 
     public static DefaultAttributeContainer.Builder createCreepyCatAttributes() {
         return MobEntity.createMobAttributes()
-            .add(EntityAttributes.MAX_HEALTH, 24.0)
-            .add(EntityAttributes.MOVEMENT_SPEED, 0.32)
+            .add(EntityAttributes.MAX_HEALTH, 40.0)
+            .add(EntityAttributes.MOVEMENT_SPEED, 0.34)
             .add(EntityAttributes.FOLLOW_RANGE, 24.0)
             .add(EntityAttributes.ATTACK_DAMAGE, 3.0);
     }
@@ -76,9 +82,39 @@ public class CreepyCatEntity extends PathAwareEntity {
         this.goalSelector.add(4, new LookAroundGoal(this));
     }
 
+    /** Called right after the transformation: the new monster roars for 2.5 seconds. */
+    public void startRoar() {
+        if (ownWorld instanceof ServerWorld sw) {
+            roarTicks = 50;
+            setAction(ACTION_ROAR);
+            sw.playSound(null, getX(), getY(), getZ(),
+                SoundEvents.ENTITY_RAVAGER_ROAR, SoundCategory.HOSTILE, 1.6f, 0.6f);
+        }
+    }
+
+    public boolean isRoaring() {
+        return roarTicks > 0;
+    }
+
     @Override
     public void tick() {
         super.tick();
+        if (ownWorld instanceof ServerWorld sw) {
+            if (roarTicks > 0) {
+                roarTicks--;
+                getNavigation().stop();
+                if (roarTicks % 6 == 0) {
+                    sw.spawnParticles(ParticleTypes.SOUL_FIRE_FLAME,
+                        getX(), getY() + 1.2, getZ(), 6, 0.5, 0.8, 0.5, 0.03);
+                }
+                if (roarTicks == 0) {
+                    setAction(ACTION_IDLE);
+                }
+            } else if (getAction() == ACTION_IDLE && this.random.nextInt(400) == 0) {
+                sw.playSound(null, getX(), getY(), getZ(),
+                    SoundEvents.ENTITY_CAT_STRAY_AMBIENT, SoundCategory.HOSTILE, 1.2f, 0.4f);
+            }
+        }
         int action = getAction();
         if (action != lastAction) {
             lastAction = action;

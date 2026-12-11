@@ -50,7 +50,7 @@ public class MysteryCatMod implements ModInitializer {
         Registries.ENTITY_TYPE,
         CREEPY_CAT_KEY,
         EntityType.Builder.create(CreepyCatEntity::new, SpawnGroup.CREATURE)
-            .dimensions(0.6f, 1.95f)
+            .dimensions(0.9f, 2.4f)
             .maxTrackingRange(10)
             .build(CREEPY_CAT_KEY)
     );
@@ -206,6 +206,7 @@ public class MysteryCatMod implements ModInitializer {
                 creepy.setCustomName(cat.getCustomName());
             }
             w.spawnEntity(creepy);
+            creepy.startRoar();
         }
 
         double cx = cat.getX();

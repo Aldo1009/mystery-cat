@@ -25,15 +25,15 @@ public class GrabCreeperGoal extends Goal {
     private enum Phase { APPROACH, LIFT, STRIKE, SLAM, VICTORY, DONE }
 
     private static final double SEARCH_RANGE = 16.0;
-    private static final double GRAB_DISTANCE_SQ = 2.6;
+    private static final double GRAB_DISTANCE_SQ = 3.8;
     private static final int LIFT_TICKS = 24;
     private static final int STRIKE_TICKS = 34;      // punches land at 6, 16, 26
     private static final int SLAM_HIT_TICK = 8;
     private static final int SLAM_END_TICK = 12;
-    private static final int VICTORY_TICKS = 30;
+    private static final int VICTORY_TICKS = 44;
 
     /** Max height of the held creeper above the cat's feet (cat is ~1.95 tall). */
-    private static final double HOLD_HEIGHT = 1.15;
+    private static final double HOLD_HEIGHT = 0.85;
 
     private final CreepyCatEntity cat;
     private final double speed;
@@ -54,7 +54,7 @@ public class GrabCreeperGoal extends Goal {
 
     @Override
     public boolean canStart() {
-        if (cat.age < nextAllowedAge) return false;
+        if (cat.age < nextAllowedAge || cat.isRoaring()) return false;
 
         List<CreeperEntity> creepers = cat.level().getEntitiesByClass(
             CreeperEntity.class,
@@ -118,12 +118,11 @@ public class GrabCreeperGoal extends Goal {
     private void tickApproach() {
         approachTimer++;
         cat.getLookControl().lookAt(target, 30.0f, 30.0f);
-        cat.getNavigation().startMovingTo(target, speed);
-
         double distSq = cat.squaredDistanceTo(target);
+        cat.getNavigation().startMovingTo(target, distSq > 16.0 ? speed * 1.3 : speed);
 
-        // Arm out as we get close
-        cat.setAction(distSq < 16.0 ? CreepyCatEntity.ACTION_REACH : CreepyCatEntity.ACTION_IDLE);
+        // Sprint with claws out, then arm out as we get close
+        cat.setAction(distSq < 16.0 ? CreepyCatEntity.ACTION_REACH : CreepyCatEntity.ACTION_CHARGE);
 
         if (distSq <= GRAB_DISTANCE_SQ) {
             double dx = target.getX() - cat.getX();
@@ -225,6 +224,11 @@ public class GrabCreeperGoal extends Goal {
             world.spawnParticles(ParticleTypes.POOF, x, y + 0.2, z, 30, 0.5, 0.2, 0.5, 0.08);
             world.spawnParticles(ParticleTypes.CRIT, x, y + 0.5, z, 40, 0.5, 0.4, 0.5, 0.5);
             world.spawnParticles(ParticleTypes.LARGE_SMOKE, x, y + 0.2, z, 15, 0.4, 0.1, 0.4, 0.05);
+            for (int i = 0; i < 24; i++) {
+                double a = i * (Math.PI * 2.0 / 24.0);
+                world.spawnParticles(ParticleTypes.POOF,
+                    x + Math.cos(a) * 1.4, y + 0.1, z + Math.sin(a) * 1.4, 1, 0.0, 0.05, 0.0, 0.05);
+            }
             world.playSound(null, x, y, z,
                 SoundEvents.ENTITY_IRON_GOLEM_DAMAGE, SoundCategory.NEUTRAL, 1.4f, 0.6f);
             world.playSound(null, x, y, z,
@@ -244,13 +248,17 @@ public class GrabCreeperGoal extends Goal {
             world.playSound(null, cat.getX(), cat.getY(), cat.getZ(),
                 SoundEvents.ENTITY_CAT_HISS, SoundCategory.NEUTRAL, 1.2f, 0.5f);
             world.playSound(null, cat.getX(), cat.getY(), cat.getZ(),
-                SoundEvents.ENTITY_CAT_STRAY_AMBIENT, SoundCategory.NEUTRAL, 1.2f, 0.5f);
+                SoundEvents.ENTITY_RAVAGER_ROAR, SoundCategory.HOSTILE, 1.6f, 0.6f);
         }
     }
 
     private void tickVictory() {
         timer++;
         ServerWorld world = (ServerWorld) cat.level();
+        if (timer % 7 == 0) {
+            world.playSound(null, cat.getX(), cat.getY(), cat.getZ(),
+                SoundEvents.ENTITY_PLAYER_ATTACK_KNOCKBACK, SoundCategory.HOSTILE, 1.2f, 0.5f);
+        }
         if (timer % 3 == 0) {
             world.spawnParticles(ParticleTypes.SOUL_FIRE_FLAME,
                 cat.getX(), cat.getY() + 1.0, cat.getZ(), 3, 0.4, 0.8, 0.4, 0.02);
@@ -279,9 +287,9 @@ public class GrabCreeperGoal extends Goal {
         double rightX = -Math.cos(rad);
         double rightZ = -Math.sin(rad);
 
-        double reach = 0.85 + push;
-        double x = cat.getX() + fwdX * reach + rightX * 0.25;
-        double z = cat.getZ() + fwdZ * reach + rightZ * 0.25;
+        double reach = 1.3 + push;
+        double x = cat.getX() + fwdX * reach + rightX * 0.4;
+        double z = cat.getZ() + fwdZ * reach + rightZ * 0.4;
         double y = cat.getY() + 0.1 + height;
 
         target.setPosition(x, y, z);
