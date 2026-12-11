@@ -106,7 +106,7 @@ public class CreepyCatModel extends EntityModel<CreepyCatRenderState> {
             footR.pitch -= (legR.pitch + shinR.pitch) * 0.5f;
             footL.pitch -= (legL.pitch + shinL.pitch) * 0.5f;
 
-            body.pivotY -= Math.abs(MathHelper.cos(walk)) * 1.5f * amp;
+            body.originY -= Math.abs(MathHelper.cos(walk)) * 1.5f * amp;
             body.roll += MathHelper.cos(walk) * 0.07f * amp;
             body.pitch += 0.12f * amp;
             chest.yaw += MathHelper.cos(walk) * 0.12f * amp;
@@ -221,7 +221,7 @@ public class CreepyCatModel extends EntityModel<CreepyCatRenderState> {
                 head.pitch = -0.5f;
                 jaw.pitch = 1.0f + MathHelper.sin(age * 0.7f) * 0.1f;
                 chest.roll += MathHelper.sin(age * 0.45f) * 0.06f;
-                body.pivotY += MathHelper.sin(age * 1.8f) * 0.4f;
+                body.originY += MathHelper.sin(age * 1.8f) * 0.4f;
                 tail1.pitch += 0.4f;
             }
             case CreepyCatEntity.ACTION_ROAR -> {
@@ -237,7 +237,7 @@ public class CreepyCatModel extends EntityModel<CreepyCatRenderState> {
                 head.pitch = -0.6f;
                 jaw.pitch = 1.1f + MathHelper.sin(age * 0.8f) * 0.08f;
                 chest.roll += MathHelper.sin(age * 2.0f) * 0.03f;
-                body.pivotX += MathHelper.sin(age * 2.6f) * 0.25f;
+                body.originX += MathHelper.sin(age * 2.6f) * 0.25f;
                 tail1.pitch += 0.5f;
             }
             default -> { }
